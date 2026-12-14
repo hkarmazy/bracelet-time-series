@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bracelet Time-Series — Single File</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,900&family=Space+Mono:wght@400;700&display=swap');
+:root{--paper:#f4ecdf;--paper-2:#ece0cc;--ink:#2b2620;--ink-soft:#6b5f4e;--accent:#c2410c;--line:#d9cbb2;--card:#fbf6ec;--shadow:0 2px 0 #d9cbb2,0 10px 30px rgba(43,38,32,.10);--radius:14px;}
+*{box-sizing:border-box;}body{margin:0;font-family:'Space Mono',monospace;color:var(--ink);background:radial-gradient(1200px 600px at 80% -10%,#fbf3e4 0,transparent 60%),var(--paper);min-height:100vh;}
+h1,h2,h3{font-family:'Fraunces',serif;font-weight:900;line-height:1.05;}h1 em,h2 em{font-style:italic;color:var(--accent);}
+.wrap{max-width:780px;margin:0 auto;padding:24px 18px 80px;}.wide{max-width:1240px;}
+.tabs{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap;}
+.tab{font-family:'Space Mono',monospace;font-weight:700;cursor:pointer;border:2px solid var(--ink);background:transparent;color:var(--ink);padding:10px 18px;border-radius:999px;font-size:13px;}
+.tab.active{background:var(--ink);color:var(--paper);}
+.btn{font-family:'Space Mono',monospace;font-weight:700;cursor:pointer;border:2px solid var(--ink);background:var(--ink);color:var(--paper);padding:14px 26px;border-radius:999px;font-size:15px;box-shadow:var(--shadow);transition:transform .12s,background .2s;}
+.btn:hover{transform:translateY(-2px);background:var(--accent);border-color:var(--accent);}.btn:disabled{opacity:.4;cursor:not-allowed;}
+.btn.ghost{background:transparent;color:var(--ink);}.btn.ghost:hover{background:var(--paper-2);color:var(--ink);border-color:var(--ink);}
+.stage{display:none;}.stage.active{display:block;}
+.stage-head{display:flex;align-items:baseline;justify-content:space-between;gap:14px;flex-wrap:wrap;}
+.step-tag{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);}
+.lead{color:var(--ink-soft);font-size:13px;margin:4px 0 18px;}
+.rows{display:flex;flex-direction:column;gap:7px;}
+.frow,.trow{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:8px 12px;}
+.swatch{width:28px;height:28px;border-radius:7px;flex:none;border:1.5px solid rgba(0,0,0,.22);box-shadow:inset 0 -4px 6px rgba(0,0,0,.2),inset 0 2px 3px rgba(255,255,255,.45);}
+.swatch.sm{width:22px;height:22px;}
+.frow .cname{flex:1;font-size:13px;}
+.frow input,.trow input{width:78px;text-align:center;font-family:'Space Mono',monospace;font-size:15px;font-weight:700;border:1.5px solid var(--line);border-radius:8px;padding:7px;background:#fff;}
+.frow input:focus,.trow input:focus{outline:none;border-color:var(--accent);}
+.pair-vis{display:flex;align-items:center;gap:6px;flex:1;flex-wrap:wrap;}
+.link-line{width:24px;height:2px;background:var(--ink-soft);}.self-loop{width:16px;height:16px;border:2px solid var(--ink-soft);border-radius:50%;border-right-color:transparent;transform:rotate(-45deg);}
+.plabel{font-size:11px;color:var(--ink-soft);}
+.section-label{font-family:'Fraunces',serif;font-weight:600;font-style:italic;font-size:16px;margin:18px 0 6px;}
+.tally{position:sticky;bottom:0;margin-top:16px;background:var(--paper-2);border:1px solid var(--line);border-radius:11px;padding:11px 14px;font-size:12px;display:flex;flex-direction:column;gap:5px;}
+.tally .row{display:flex;justify-content:space-between;}.warn{color:var(--accent);}.ok{color:#2e7d32;}
+.actions{display:flex;gap:10px;justify-content:space-between;margin-top:18px;}
+.namefield{display:flex;flex-direction:column;gap:6px;margin:16px 0;}
+.namefield label{font-size:12px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.08em;}
+.namefield input{font-family:'Fraunces',serif;font-size:22px;font-weight:600;border:none;border-bottom:2px solid var(--ink);background:transparent;padding:5px 2px;}
+.namefield input:focus{outline:none;border-color:var(--accent);}
+.preview-grid{display:grid;grid-template-columns:1fr;gap:18px;}@media(min-width:720px){.preview-grid{grid-template-columns:1fr 1fr;}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow);}
+.panel h3{margin:0 0 8px;font-size:16px;}.panel .empty{color:var(--ink-soft);font-size:12px;text-align:center;padding:24px 0;}
+.codebox{width:100%;font-family:'Space Mono',monospace;font-size:12px;border:1.5px solid var(--line);border-radius:10px;padding:12px;background:#fff;min-height:90px;resize:vertical;word-break:break-all;}
+.hint{font-size:12px;color:var(--ink-soft);margin:8px 0;}
+.grid{display:grid;gap:16px;margin-top:16px;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:13px;box-shadow:var(--shadow);}
+.card h3{margin:0 0 6px;font-size:17px;}.card .stat{font-size:11px;color:var(--ink-soft);margin-top:5px;}
+.bar-svg,.net-svg{width:100%;height:auto;display:block;}
+.grid-line{stroke:var(--line);}.axis-label,.bar-val{font-family:'Space Mono',monospace;font-size:9px;fill:var(--ink-soft);}
+.bar-name{font-family:'Space Mono',monospace;font-size:10px;fill:var(--ink);}.node-label{font-family:'Space Mono',monospace;font-size:11px;font-weight:700;fill:var(--ink);}
+.beadrow{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 22px;}.beadrow span{width:20px;height:20px;border-radius:6px;border:1.5px solid rgba(0,0,0,.2);}
+</style>
+</head>
+<body>
+<div class="wrap wide">
+  <div class="tabs">
+    <button class="tab active" data-go="make">① Make &amp; encode my bracelet</button>
+    <button class="tab" data-go="present">② Presenter gallery (paste codes)</button>
+  </div>
+
+  <!-- ============ MAKE MODE ============ -->
+  <div id="mode-make">
+    <section id="s-freq" class="stage active">
+      <div class="stage-head"><h2>The <em>Bracelet</em> Time-Series</h2><span class="step-tag">Step 1 / 2 · Frequencies</span></div>
+      <div class="beadrow" id="beadrow"></div>
+      <p class="lead">Count the beads in your bracelet and type how many of each color. Leave the rest blank.</p>
+      <div class="rows" id="freqRows"></div>
+      <div class="tally"><div class="row"><span>Total beads</span><b id="freqTotal">0</b></div></div>
+      <div class="actions"><span></span><button class="btn" id="freqNext">Next: transitions →</button></div>
+    </section>
+
+    <section id="s-trans" class="stage">
+      <div class="stage-head"><h2>Bead to bead</h2><span class="step-tag">Step 2 / 2 · Transitions</span></div>
+      <p class="lead">Count how often each neighbor pair occurs. Self-transitions = a color next to itself.</p>
+      <div id="transRows"></div>
+      <div class="tally"><div class="row"><span>Total transitions</span><b id="transTotal">0</b></div><div id="validateMsg"></div></div>
+      <div class="actions"><button class="btn ghost" id="transBack">← Back</button><button class="btn" id="transNext">Review →</button></div>
+    </section>
+
+    <section id="s-submit" class="stage">
+      <div class="stage-head"><h2>Your story, charted</h2><span class="step-tag">Get your code</span></div>
+      <div class="namefield"><label>Your full name</label><input id="nameInput" placeholder="Type your name…" /></div>
+      <div class="preview-grid">
+        <div class="panel"><h3>Color frequency</h3><div id="previewBar"></div></div>
+        <div class="panel"><h3>Transition network</h3><div id="previewNet"></div></div>
+      </div>
+      <p class="hint">Tap <b>Generate code</b>, then show this code to the presenter (read it out, AirDrop, or paste into a shared chat). They paste it into the gallery.</p>
+      <textarea class="codebox" id="codeOut" readonly placeholder="Your share code appears here…"></textarea>
+      <div class="actions">
+        <button class="btn ghost" id="submitBack">← Back</button>
+        <div style="display:flex;gap:10px;">
+          <button class="btn ghost" id="genBtn">Generate code</button>
+          <button class="btn" id="copyBtn">Copy code</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============ PRESENT MODE ============ -->
+  <div id="mode-present" style="display:none;">
+    <div class="stage-head"><h1>The <em>Gallery</em></h1><span class="step-tag" id="gcount">0 bracelets</span></div>
+    <p class="lead">Paste each participant's share code below and press Add. Bracelets accumulate in the gallery.</p>
+    <textarea class="codebox" id="codeIn" placeholder="Paste a participant's share code here…"></textarea>
+    <div class="actions" style="justify-content:flex-start;gap:10px;">
+      <button class="btn" id="addBtn">Add to gallery</button>
+      <button class="btn ghost" id="clearBtn">Clear all</button>
+    </div>
+    <div id="grid" class="grid"></div>
+  </div>
+</div>
+
+<script>
+/* ---------- palette (inlined) ---------- */
+const PALETTE=[{id:"coffee",name:"Coffee",hex:"#6f4e37"},{id:"gray",name:"Gray",hex:"#9aa0a6"},{id:"orange",name:"Orange",hex:"#f08a24"},{id:"light_blue",name:"Light Blue",hex:"#7ec8e3"},{id:"dark_blue",name:"Dark Blue",hex:"#1e3a8a"},{id:"light_pink",name:"Light Pink",hex:"#f7b8d0"},{id:"coral_pink",name:"Coral Pink",hex:"#ff7f6b"},{id:"dark_pink",name:"Dark Pink",hex:"#d6336c"},{id:"dark_purple",name:"Dark Purple",hex:"#5b2a86"},{id:"light_purple",name:"Light Purple",hex:"#b39ddb"},{id:"dark_green",name:"Dark Green",hex:"#1b5e20"},{id:"olive_green",name:"Olive Green",hex:"#808000"},{id:"light_green",name:"Light Green",hex:"#9ccc65"},{id:"yellow",name:"Yellow",hex:"#ffd60a"},{id:"mustard",name:"Mustard",hex:"#d4a017"},{id:"gold",name:"Gold",hex:"#c9a227"},{id:"light_red",name:"Light Red",hex:"#ef5350"},{id:"dark_red",name:"Dark Red",hex:"#b71c1c"}];
+const BY_ID=Object.fromEntries(PALETTE.map(c=>[c.id,c]));
+const hexOf=id=>BY_ID[id]?BY_ID[id].hex:"#ccc",nameOf=id=>BY_ID[id]?BY_ID[id].name:id;
+const IDX=Object.fromEntries(PALETTE.map((c,i)=>[c.id,i])); // id -> short index for codes
+
+/* ---------- compute (inlined) ---------- */
+const pairKey=(a,b)=>[a,b].sort().join("|"),pairParts=k=>k.split("|");
+function betweenPairs(used){const o=[],ids=[...used].sort();for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++)o.push(pairKey(ids[i],ids[j]));return o;}
+const usedColors=f=>Object.keys(f).filter(id=>(f[id]||0)>0);
+function analyze(frequencies,transitions){
+  const freq={};let tb=0;for(const id in frequencies){const n=Math.max(0,Math.floor(frequencies[id]||0));if(n>0){freq[id]=n;tb+=n;}}
+  const tr={};let tt=0;for(const k in transitions){const n=Math.max(0,Math.floor(transitions[k]||0));if(n>0){tr[k]=n;tt+=n;}}
+  const freqProb=Object.keys(freq).map(id=>({id,count:freq[id],p:tb?freq[id]/tb:0})).sort((a,b)=>b.p-a.p||b.count-a.count);
+  const selfCount={},edges=[];
+  for(const k in tr){const[a,b]=pairParts(k);if(a===b)selfCount[a]=(selfCount[a]||0)+tr[k];else edges.push({a,b,key:k,count:tr[k],p:tt?tr[k]/tt:0});}
+  const selfProb={};for(const id in selfCount)selfProb[id]=tt?selfCount[id]/tt:0;
+  const ns=new Set(Object.keys(freq));edges.forEach(e=>{ns.add(e.a);ns.add(e.b);});Object.keys(selfCount).forEach(id=>ns.add(id));
+  const nodes=[...ns].map(id=>({id,selfCount:selfCount[id]||0,selfP:selfProb[id]||0}));
+  return{totalBeads:tb,totalTransitions:tt,freqProb,edges,nodes,selfCount,selfProb};
+}
+function validate(frequencies,transitions){
+  let tb=0;for(const id in frequencies)tb+=Math.max(0,Math.floor(frequencies[id]||0));
+  let tt=0;for(const k in transitions)tt+=Math.max(0,Math.floor(transitions[k]||0));
+  const exp=Math.max(0,tb-1);
+  return{totalBeads:tb,totalTrans:tt,expected:exp,ok:tt===exp,message:tt===exp?"Counts line up.":`Heads up: transitions add to ${tt}, but ${tb} beads make ${exp} transitions. You can still continue.`};
+}
+const nodeRadius=s=>Math.max(14,Math.min(42,14+9*Math.sqrt(Math.max(0,s))));
+
+/* ---------- charts (inlined) ---------- */
+const NS="http://www.w3.org/2000/svg";
+function barChart(c,fp,o){o=o||{};const w=o.width||c.clientWidth||500,h=o.height||240,pL=38,pR=10,pT=14,pB=56;c.innerHTML="";if(!fp.length){c.innerHTML='<p class="empty">No beads entered.</p>';return;}
+  const svg=document.createElementNS(NS,"svg");svg.setAttribute("viewBox",`0 0 ${w} ${h}`);svg.setAttribute("class","bar-svg");
+  const mx=Math.max(...fp.map(d=>d.p))||1,pw=w-pL-pR,ph=h-pT-pB,n=fp.length,gap=Math.min(14,pw/n*0.25),bw=(pw-gap*(n-1))/n;
+  for(let i=0;i<=4;i++){const p=mx*i/4,y=pT+ph-(p/mx)*ph;const l=document.createElementNS(NS,"line");l.setAttribute("x1",pL);l.setAttribute("x2",w-pR);l.setAttribute("y1",y);l.setAttribute("y2",y);l.setAttribute("class","grid-line");svg.appendChild(l);const t=document.createElementNS(NS,"text");t.setAttribute("x",pL-6);t.setAttribute("y",y+3);t.setAttribute("class","axis-label");t.setAttribute("text-anchor","end");t.textContent=(p*100).toFixed(0)+"%";svg.appendChild(t);}
+  fp.forEach((d,i)=>{const x=pL+i*(bw+gap),bh=(d.p/mx)*ph,y=pT+ph-bh;const r=document.createElementNS(NS,"rect");r.setAttribute("x",x);r.setAttribute("y",y);r.setAttribute("width",bw);r.setAttribute("height",Math.max(1,bh));r.setAttribute("rx",3);r.setAttribute("fill",hexOf(d.id));r.setAttribute("stroke","rgba(0,0,0,.25)");r.setAttribute("stroke-width","0.5");const ti=document.createElementNS(NS,"title");ti.textContent=`${nameOf(d.id)}: ${d.count} (${(d.p*100).toFixed(1)}%)`;r.appendChild(ti);svg.appendChild(r);
+    const v=document.createElementNS(NS,"text");v.setAttribute("x",x+bw/2);v.setAttribute("y",y-4);v.setAttribute("class","bar-val");v.setAttribute("text-anchor","middle");v.textContent=(d.p*100).toFixed(0)+"%";svg.appendChild(v);
+    const nm=document.createElementNS(NS,"text");const cx=x+bw/2,cy=pT+ph+8;nm.setAttribute("x",cx);nm.setAttribute("y",cy);nm.setAttribute("class","bar-name");nm.setAttribute("text-anchor","end");nm.setAttribute("transform",`rotate(-45 ${cx} ${cy})`);nm.textContent=nameOf(d.id);svg.appendChild(nm);});
+  c.appendChild(svg);}
+function network(c,a,o){o=o||{};const w=o.width||c.clientWidth||500,h=o.height||320;c.innerHTML="";if(!a.nodes.length){c.innerHTML='<p class="empty">No colors used yet.</p>';return;}
+  const nodes=a.nodes.map((n,i)=>({...n,r:nodeRadius(n.selfCount),x:w/2+Math.cos(i/a.nodes.length*6.283)*80+(Math.random()-.5)*20,y:h/2+Math.sin(i/a.nodes.length*6.283)*80+(Math.random()-.5)*20,vx:0,vy:0}));
+  const byId=Object.fromEntries(nodes.map(n=>[n.id,n]));
+  const links=a.edges.map(e=>({s:byId[e.a],t:byId[e.b],p:e.p}));
+  const mp=Math.max(0.0001,...links.map(l=>l.p));
+  const target=l=>{const mn=60,mx=Math.min(w,h)*0.6;return mx-(l.p/mp)*(mx-mn);};
+  /* simple force integration: link springs + node repulsion + centering */
+  for(let it=0;it<300;it++){
+    for(const l of links){const dx=l.t.x-l.s.x,dy=l.t.y-l.s.y;const d=Math.sqrt(dx*dx+dy*dy)||.01;const f=(d-target(l))/d*0.08;l.s.vx+=dx*f;l.s.vy+=dy*f;l.t.vx-=dx*f;l.t.vy-=dy*f;}
+    for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){const A=nodes[i],B=nodes[j];let dx=B.x-A.x,dy=B.y-A.y;let d2=dx*dx+dy*dy||.01;let d=Math.sqrt(d2);const rep=2600/d2;const ux=dx/d,uy=dy/d;A.vx-=ux*rep;A.vy-=uy*rep;B.vx+=ux*rep;B.vy+=uy*rep;const minD=A.r+B.r+8;if(d<minD){const push=(minD-d)*0.5;A.x-=ux*push;A.y-=uy*push;B.x+=ux*push;B.y+=uy*push;}}
+    for(const n of nodes){n.vx+=(w/2-n.x)*0.008;n.vy+=(h/2-n.y)*0.008;n.x+=n.vx*0.5;n.y+=n.vy*0.5;n.vx*=0.85;n.vy*=0.85;n.x=Math.max(n.r+2,Math.min(w-n.r-2,n.x));n.y=Math.max(n.r+2,Math.min(h-n.r-14,n.y));}
+  }
+  const sw=l=>1.5+(l.p/mp)*7;
+  let svg=`<svg viewBox="0 0 ${w} ${h}" class="net-svg">`;
+  for(const l of links)svg+=`<line x1="${l.s.x.toFixed(1)}" y1="${l.s.y.toFixed(1)}" x2="${l.t.x.toFixed(1)}" y2="${l.t.y.toFixed(1)}" stroke="rgba(40,40,55,.45)" stroke-width="${sw(l).toFixed(1)}"><title>${nameOf(l.s.id)}–${nameOf(l.t.id)}: ${(l.p*100).toFixed(1)}%</title></line>`;
+  for(const n of nodes)svg+=`<g transform="translate(${n.x.toFixed(1)},${n.y.toFixed(1)})"><circle r="${n.r.toFixed(1)}" fill="${hexOf(n.id)}" stroke="rgba(0,0,0,.45)" stroke-width="1.5"><title>${nameOf(n.id)} — self: ${n.selfCount} (${(n.selfP*100).toFixed(1)}%)</title></circle><text text-anchor="middle" dy="${(n.r+13).toFixed(0)}" class="node-label">${nameOf(n.id)}</text></g>`;
+  svg+="</svg>";c.innerHTML=svg;}
+
+/* ---------- share code (compact, human-pasteable) ----------
+   Format: name~f:idx.count,idx.count|t:code.count,...
+   transition code: for between A,B -> "A_B" using indices; self -> "A_A". */
+function encode(name,freq,trans){
+  const f=Object.keys(freq).map(id=>IDX[id]+"."+freq[id]).join(",");
+  const t=Object.keys(trans).map(k=>{const[a,b]=pairParts(k);return IDX[a]+"_"+IDX[b]+"."+trans[k];}).join(",");
+  return encodeURIComponent(name)+"~f:"+f+"~t:"+t;
+}
+function decode(code){
+  const parts=code.trim().split("~");const name=decodeURIComponent(parts[0]);
+  const freq={},trans={};
+  parts.slice(1).forEach(seg=>{
+    if(seg.startsWith("f:")){seg.slice(2).split(",").filter(Boolean).forEach(p=>{const[i,c]=p.split(".");freq[PALETTE[+i].id]=+c;});}
+    if(seg.startsWith("t:")){seg.slice(2).split(",").filter(Boolean).forEach(p=>{const[pair,c]=p.split(".");const[ai,bi]=pair.split("_");trans[pairKey(PALETTE[+ai].id,PALETTE[+bi].id)]=+c;});}
+  });
+  return{name,frequencies:freq,transitions:trans};
+}
+
+/* ---------- MAKE-mode UI ---------- */
+const beadrow=document.getElementById("beadrow");PALETTE.forEach(c=>{const s=document.createElement("span");s.style.background=c.hex;beadrow.appendChild(s);});
+const freqRows=document.getElementById("freqRows"),freqInputs={};
+PALETTE.forEach(c=>{const row=document.createElement("div");row.className="frow";row.innerHTML=`<span class="swatch" style="background:${c.hex}"></span><span class="cname">${c.name}</span>`;const inp=document.createElement("input");inp.type="number";inp.min="0";inp.step="1";inp.placeholder="0";inp.inputMode="numeric";inp.oninput=freqTotal;freqInputs[c.id]=inp;row.appendChild(inp);freqRows.appendChild(row);});
+function readFreq(){const f={};for(const id in freqInputs){const v=parseInt(freqInputs[id].value,10);if(v>0)f[id]=v;}return f;}
+function freqTotal(){document.getElementById("freqTotal").textContent=Object.values(readFreq()).reduce((s,n)=>s+n,0);}
+const transRows=document.getElementById("transRows"),transInputs={};
+function buildTrans(){transRows.innerHTML="";for(const k in transInputs)delete transInputs[k];const used=usedColors(readFreq());
+  const sl=document.createElement("div");sl.className="section-label";sl.textContent="Same color, twice in a row";transRows.appendChild(sl);used.forEach(id=>addRow(pairKey(id,id),[id],true));
+  const bl=document.createElement("div");bl.className="section-label";bl.textContent="Between two colors";transRows.appendChild(bl);
+  const ps=betweenPairs(used);if(!ps.length){const n=document.createElement("p");n.className="lead";n.textContent="Only one color used — no between-color transitions.";transRows.appendChild(n);}
+  ps.forEach(k=>addRow(k,pairParts(k),false));transTotal();}
+function addRow(key,ids,self){const row=document.createElement("div");row.className="trow";const v=document.createElement("div");v.className="pair-vis";
+  v.innerHTML=self?`<span class="swatch sm" style="background:${hexOf(ids[0])}"></span><span class="self-loop"></span><span class="plabel">${nameOf(ids[0])} → ${nameOf(ids[0])}</span>`:`<span class="swatch sm" style="background:${hexOf(ids[0])}"></span><span class="link-line"></span><span class="swatch sm" style="background:${hexOf(ids[1])}"></span><span class="plabel">${nameOf(ids[0])} – ${nameOf(ids[1])}</span>`;
+  row.appendChild(v);const inp=document.createElement("input");inp.type="number";inp.min="0";inp.step="1";inp.placeholder="0";inp.inputMode="numeric";inp.oninput=transTotal;transInputs[key]=inp;row.appendChild(inp);transRows.appendChild(row);}
+function readTrans(){const t={};for(const k in transInputs){const v=parseInt(transInputs[k].value,10);if(v>0)t[k]=v;}return t;}
+function transTotal(){const vv=validate(readFreq(),readTrans());document.getElementById("transTotal").textContent=vv.totalTrans;const m=document.getElementById("validateMsg");m.className=vv.ok?"ok":"warn";m.textContent=vv.message;}
+function showStage(id){["s-freq","s-trans","s-submit"].forEach(s=>document.getElementById(s).classList.remove("active"));document.getElementById(id).classList.add("active");window.scrollTo(0,0);}
+document.getElementById("freqNext").onclick=()=>{if(!Object.keys(readFreq()).length){alert("Enter at least one color count.");return;}buildTrans();showStage("s-trans");};
+document.getElementById("transBack").onclick=()=>showStage("s-freq");
+document.getElementById("transNext").onclick=()=>{const a=analyze(readFreq(),readTrans());barChart(document.getElementById("previewBar"),a.freqProb,{height:240});network(document.getElementById("previewNet"),a,{height:300});showStage("s-submit");};
+document.getElementById("submitBack").onclick=()=>showStage("s-trans");
+document.getElementById("genBtn").onclick=()=>{const name=document.getElementById("nameInput").value.trim();if(!name){alert("Enter your full name first.");return;}document.getElementById("codeOut").value=encode(name,readFreq(),readTrans());};
+document.getElementById("copyBtn").onclick=()=>{const t=document.getElementById("codeOut");if(!t.value){alert("Generate the code first.");return;}t.select();document.execCommand("copy");document.getElementById("copyBtn").textContent="Copied ✓";setTimeout(()=>document.getElementById("copyBtn").textContent="Copy code",1500);};
+
+/* ---------- PRESENT-mode UI ---------- */
+let gallery=[];
+document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));t.classList.add("active");const go=t.dataset.go;document.getElementById("mode-make").style.display=go==="make"?"":"none";document.getElementById("mode-present").style.display=go==="present"?"":"none";});
+document.getElementById("addBtn").onclick=()=>{const raw=document.getElementById("codeIn").value.trim();if(!raw)return;try{const sub=decode(raw);sub.id=Date.now()+""+Math.random();let nm=sub.name,b=nm,n=2;while(gallery.some(s=>s.name===nm))nm=b+" ("+(n++)+")";sub.name=nm;gallery.push(sub);document.getElementById("codeIn").value="";renderGallery();}catch(e){alert("That code didn't parse. Check it was copied fully.");}};
+document.getElementById("clearBtn").onclick=()=>{if(confirm("Clear all bracelets from the gallery?")){gallery=[];renderGallery();}};
+function renderGallery(){const g=document.getElementById("grid");g.innerHTML="";document.getElementById("gcount").textContent=gallery.length+(gallery.length===1?" bracelet":" bracelets");
+  gallery.forEach(sub=>{const a=analyze(sub.frequencies,sub.transitions);const card=document.createElement("div");card.className="card";card.innerHTML=`<h3></h3><div data-bar></div><div data-net></div><div class="stat">${a.totalBeads} beads · ${a.freqProb.length} colors · ${a.totalTransitions} transitions</div>`;card.querySelector("h3").textContent=sub.name;g.appendChild(card);barChart(card.querySelector("[data-bar]"),a.freqProb,{height:150});network(card.querySelector("[data-net]"),a,{height:200});});}
+freqTotal();
+</script>
+</body>
+</html>

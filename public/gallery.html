@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bracelet Gallery — Presenter</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="wrap wide">
+  <div class="gallery-head">
+    <h1>The <em>Gallery</em> of Time-Series</h1>
+    <div class="controls">
+      <span class="meta" id="count">0 bracelets</span>
+      <select id="sort">
+        <option value="recent">Newest first</option>
+        <option value="name">By name</option>
+        <option value="colors">Most colors used</option>
+        <option value="beads">Most beads</option>
+      </select>
+      <span class="meta" id="live">● live</span>
+    </div>
+  </div>
+  <div id="grid" class="grid"></div>
+  <div id="empty" class="empty-gallery">
+    <div class="big">Waiting for the first bracelet…</div>
+    <p class="meta">Submitted bracelets appear here automatically.</p>
+  </div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="sheet">
+    <button class="btn ghost close" id="modalClose">Close ✕</button>
+    <h2 id="modalName"></h2>
+    <div class="preview-grid">
+      <div class="panel"><h3>Color frequency</h3><div id="modalBar"></div></div>
+      <div class="panel"><h3>Transition network</h3><div id="modalNet"></div></div>
+    </div>
+  </div>
+</div>
+
+<script src="palette.js"></script>
+<script src="compute.js"></script>
+<script src="charts.js"></script>
+<script>
+(function () {
+  let data = [];
+  const grid = document.getElementById("grid");
+  const empty = document.getElementById("empty");
+  const sortSel = document.getElementById("sort");
+
+  function analysisOf(sub) { return Compute.analyze(sub.frequencies, sub.transitions); }
+
+  function sortData(arr) {
+    const a = [...arr];
+    switch (sortSel.value) {
+      case "name":   a.sort((x, y) => x.name.localeCompare(y.name)); break;
+      case "colors": a.sort((x, y) => Object.keys(y.frequencies).length - Object.keys(x.frequencies).length); break;
+      case "beads":  a.sort((x, y) => analysisOf(y).totalBeads - analysisOf(x).totalBeads); break;
+      default:       a.sort((x, y) => (y.computedAt || 0) - (x.computedAt || 0));
+    }
+    return a;
+  }
+
+  function render() {
+    const arr = sortData(data);
+    document.getElementById("count").textContent =
+      arr.length + (arr.length === 1 ? " bracelet" : " bracelets");
+    empty.style.display = arr.length ? "none" : "block";
+    grid.innerHTML = "";
+    arr.forEach((sub) => {
+      const a = analysisOf(sub);
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML = `<h3>${escapeHtml(sub.name)}</h3>
+        <div class="mini" data-bar></div>
+        <div class="mini" data-net></div>
+        <div class="stat">${a.totalBeads} beads · ${a.freqProb.length} colors · ${a.totalTransitions} transitions</div>`;
+      grid.appendChild(card);
+      Charts.barChart(card.querySelector("[data-bar]"), a.freqProb, { height: 150 });
+      Charts.network(card.querySelector("[data-net]"), a, { height: 200 });
+      card.onclick = () => openModal(sub);
+    });
+  }
+
+  function openModal(sub) {
+    const a = analysisOf(sub);
+    document.getElementById("modalName").innerHTML = escapeHtml(sub.name);
+    document.getElementById("modal").classList.add("open");
+    Charts.barChart(document.getElementById("modalBar"), a.freqProb, { height: 320 });
+    Charts.network(document.getElementById("modalNet"), a, { height: 420 });
+  }
+  document.getElementById("modalClose").onclick = () => document.getElementById("modal").classList.remove("open");
+  document.getElementById("modal").onclick = (e) => { if (e.target.id === "modal") e.currentTarget.classList.remove("open"); };
+  sortSel.onchange = render;
+
+  function escapeHtml(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+  async function poll() {
+    try {
+      const res = await fetch("/all");
+      const next = await res.json();
+      if (JSON.stringify(next) !== JSON.stringify(data)) { data = next; render(); }
+      document.getElementById("live").textContent = "● live";
+      document.getElementById("live").className = "meta ok";
+    } catch (e) {
+      document.getElementById("live").textContent = "● offline";
+      document.getElementById("live").className = "meta warn";
+    }
+  }
+  poll();
+  setInterval(poll, 3000);
+})();
+</script>
+</body>
+</html>

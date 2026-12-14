@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>Bracelet Time-Series</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Screen 0: Start -->
+  <section id="screen-start" class="stage active">
+    <div class="hero">
+      <div class="kicker">A workshop in time &amp; choice</div>
+      <h1>The <em>Bracelet</em><br/>Time-Series</h1>
+      <div class="bead-row" id="beadRow"></div>
+      <p>Every bead is a moment. Every color is a choice. Build yours, then let's read the story it tells.</p>
+      <button class="btn big" id="startBtn">Start my time-series bracelet</button>
+    </div>
+  </section>
+
+  <!-- Screen 1: Frequencies -->
+  <section id="screen-freq" class="stage">
+    <div class="stage-head">
+      <h2>How many of each?</h2>
+      <span class="step-tag">Step 1 / 2 · Frequencies</span>
+    </div>
+    <p class="lead">Count the beads in your bracelet and type how many of each color you used. Leave the rest at zero.</p>
+    <div class="rows" id="freqRows"></div>
+    <div class="tally">
+      <div class="row"><span>Total beads</span><b id="freqTotal">0</b></div>
+    </div>
+    <div class="actions">
+      <button class="btn ghost" id="freqBack">← Start over</button>
+      <button class="btn" id="freqNext">Next: transitions →</button>
+    </div>
+  </section>
+
+  <!-- Screen 2: Transitions -->
+  <section id="screen-trans" class="stage">
+    <div class="stage-head">
+      <h2>Bead to bead</h2>
+      <span class="step-tag">Step 2 / 2 · Transitions</span>
+    </div>
+    <p class="lead">For each neighbor pair below, count how many times that transition happens as you move along the bracelet. Self-transitions are when a color sits right next to itself.</p>
+    <div id="transRows"></div>
+    <div class="tally">
+      <div class="row"><span>Total transitions entered</span><b id="transTotal">0</b></div>
+      <div id="validateMsg"></div>
+    </div>
+    <div class="actions">
+      <button class="btn ghost" id="transBack">← Back</button>
+      <button class="btn" id="transNext">Review &amp; submit →</button>
+    </div>
+  </section>
+
+  <!-- Screen 3: Name + preview + submit -->
+  <section id="screen-submit" class="stage">
+    <div class="stage-head">
+      <h2>Your story, charted</h2>
+      <span class="step-tag">Almost done</span>
+    </div>
+    <div class="namefield">
+      <label for="nameInput">Your full name</label>
+      <input id="nameInput" type="text" placeholder="Type your name…" autocomplete="name" />
+    </div>
+    <div class="preview-grid">
+      <div class="panel"><h3>Color frequency</h3><div id="previewBar"></div></div>
+      <div class="panel"><h3>Transition network</h3><div id="previewNet"></div></div>
+    </div>
+    <div class="actions">
+      <button class="btn ghost" id="submitBack">← Back</button>
+      <button class="btn" id="submitBtn">Submit to gallery</button>
+    </div>
+  </section>
+
+  <!-- Screen 4: Done -->
+  <section id="screen-done" class="stage">
+    <div class="done">
+      <div class="check">✶</div>
+      <h2>You're in the gallery.</h2>
+      <p class="lead" id="doneMsg">Your bracelet has been shared with the room.</p>
+      <button class="btn ghost" id="againBtn">Enter another bracelet</button>
+    </div>
+  </section>
+
+</div>
+
+<script src="palette.js"></script>
+<script src="compute.js"></script>
+<script src="charts.js"></script>
+<script>
+(function () {
+  const screens = {
+    start:  document.getElementById("screen-start"),
+    freq:   document.getElementById("screen-freq"),
+    trans:  document.getElementById("screen-trans"),
+    submit: document.getElementById("screen-submit"),
+    done:   document.getElementById("screen-done"),
+  };
+  function show(name) {
+    Object.values(screens).forEach((s) => s.classList.remove("active"));
+    screens[name].classList.add("active");
+    window.scrollTo(0, 0);
+  }
+
+  // decorative beads on start screen
+  const beadRow = document.getElementById("beadRow");
+  PALETTE.forEach((c, i) => {
+    const s = document.createElement("span");
+    s.style.background = c.hex;
+    s.style.animationDelay = (i * 0.04) + "s";
+    beadRow.appendChild(s);
+  });
+
+  // ---- Stage 1: frequency rows ----
+  const freqRows = document.getElementById("freqRows");
+  const freqInputs = {};
+  PALETTE.forEach((c) => {
+    const row = document.createElement("div");
+    row.className = "frow";
+    row.innerHTML =
+      `<span class="swatch" style="background:${c.hex}"></span>` +
+      `<span class="cname">${c.name}</span>`;
+    const inp = document.createElement("input");
+    inp.type = "number"; inp.min = "0"; inp.step = "1"; inp.value = ""; inp.placeholder = "0";
+    inp.inputMode = "numeric";
+    inp.addEventListener("input", updateFreqTotal);
+    freqInputs[c.id] = inp;
+    row.appendChild(inp);
+    freqRows.appendChild(row);
+  });
+
+  function readFreq() {
+    const f = {};
+    for (const id in freqInputs) {
+      const v = parseInt(freqInputs[id].value, 10);
+      if (v > 0) f[id] = v;
+    }
+    return f;
+  }
+  function updateFreqTotal() {
+    const f = readFreq();
+    const t = Object.values(f).reduce((s, n) => s + n, 0);
+    document.getElementById("freqTotal").textContent = t;
+  }
+
+  // ---- Stage 2: transition rows (built from used colors) ----
+  const transRows = document.getElementById("transRows");
+  const transInputs = {};
+
+  function buildTransitions() {
+    transRows.innerHTML = "";
+    for (const k in transInputs) delete transInputs[k];
+    const used = Compute.usedColors(readFreq());
+
+    // Self-transitions section
+    const selfLabel = document.createElement("div");
+    selfLabel.className = "section-label";
+    selfLabel.textContent = "Same color, twice in a row (self-transitions)";
+    transRows.appendChild(selfLabel);
+    used.forEach((id) => addRow(Compute.pairKey(id, id), [id], true));
+
+    // Between-color section
+    const betLabel = document.createElement("div");
+    betLabel.className = "section-label";
+    betLabel.textContent = "Between two colors";
+    transRows.appendChild(betLabel);
+    const pairs = Compute.betweenPairs(used);
+    if (!pairs.length) {
+      const note = document.createElement("p");
+      note.className = "lead";
+      note.textContent = "You used only one color — no between-color transitions.";
+      transRows.appendChild(note);
+    }
+    pairs.forEach((key) => addRow(key, Compute.pairParts(key), false));
+    updateTransTotal();
+  }
+
+  function addRow(key, ids, isSelf) {
+    const row = document.createElement("div");
+    row.className = "trow";
+    const vis = document.createElement("div");
+    vis.className = "pair-vis";
+    if (isSelf) {
+      vis.innerHTML =
+        `<span class="swatch sm" style="background:${Palette.hexOf(ids[0])}"></span>` +
+        `<span class="self-loop"></span>` +
+        `<span class="plabel">${Palette.nameOf(ids[0])} → ${Palette.nameOf(ids[0])}</span>`;
+    } else {
+      vis.innerHTML =
+        `<span class="swatch sm" style="background:${Palette.hexOf(ids[0])}"></span>` +
+        `<span class="link-line"></span>` +
+        `<span class="swatch sm" style="background:${Palette.hexOf(ids[1])}"></span>` +
+        `<span class="plabel">${Palette.nameOf(ids[0])} – ${Palette.nameOf(ids[1])}</span>`;
+    }
+    row.appendChild(vis);
+    const inp = document.createElement("input");
+    inp.type = "number"; inp.min = "0"; inp.step = "1"; inp.placeholder = "0";
+    inp.inputMode = "numeric";
+    inp.addEventListener("input", updateTransTotal);
+    transInputs[key] = inp;
+    row.appendChild(inp);
+    transRows.appendChild(row);
+  }
+
+  function readTrans() {
+    const t = {};
+    for (const k in transInputs) {
+      const v = parseInt(transInputs[k].value, 10);
+      if (v > 0) t[k] = v;
+    }
+    return t;
+  }
+  function updateTransTotal() {
+    const v = Compute.validate(readFreq(), readTrans());
+    document.getElementById("transTotal").textContent = v.totalTrans;
+    const msg = document.getElementById("validateMsg");
+    msg.className = v.ok ? "ok" : "warn";
+    msg.textContent = v.message;
+  }
+
+  // ---- Preview ----
+  function renderPreview() {
+    const analysis = Compute.analyze(readFreq(), readTrans());
+    Charts.barChart(document.getElementById("previewBar"), analysis.freqProb, { height: 240 });
+    Charts.network(document.getElementById("previewNet"), analysis, { height: 300 });
+  }
+
+  // ---- Navigation ----
+  document.getElementById("startBtn").onclick = () => show("freq");
+  document.getElementById("freqBack").onclick = () => { if (confirm("Clear everything and start over?")) location.reload(); };
+  document.getElementById("freqNext").onclick = () => {
+    if (Object.keys(readFreq()).length === 0) { alert("Enter at least one color count first."); return; }
+    buildTransitions(); show("trans");
+  };
+  document.getElementById("transBack").onclick = () => show("freq");
+  document.getElementById("transNext").onclick = () => { renderPreview(); show("submit"); };
+  document.getElementById("submitBack").onclick = () => show("trans");
+  document.getElementById("againBtn").onclick = () => location.reload();
+
+  // ---- Submit ----
+  document.getElementById("submitBtn").onclick = async function () {
+    const name = document.getElementById("nameInput").value.trim();
+    if (!name) { alert("Please enter your full name."); return; }
+    const payload = { name, frequencies: readFreq(), transitions: readTrans() };
+    this.disabled = true; this.textContent = "Submitting…";
+    try {
+      const res = await fetch("/submit", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error("server");
+      const data = await res.json();
+      document.getElementById("doneMsg").textContent =
+        `Thanks, ${data.name}. Your bracelet is now on the shared screen.`;
+      show("done");
+    } catch (e) {
+      this.disabled = false; this.textContent = "Submit to gallery";
+      alert("Couldn't reach the server. Check you're on the workshop WiFi and try again.");
+    }
+  };
+})();
+</script>
+</body>
+</html>

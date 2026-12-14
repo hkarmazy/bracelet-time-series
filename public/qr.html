@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Scan to join — Bracelet Time-Series</title>
+<link rel="stylesheet" href="styles.css" />
+<style>
+  .qr-wrap { text-align: center; padding: 4vh 0; }
+  .qr-card {
+    display: inline-block; background: #fff; border-radius: 22px;
+    padding: 26px; box-shadow: var(--shadow); border: 1px solid var(--line);
+  }
+  .qr-card svg { width: min(58vmin, 420px); height: auto; display: block; }
+  .join-url {
+    font-family: 'Space Mono', monospace; font-weight: 700;
+    font-size: clamp(18px, 3.4vw, 30px); margin: 22px 0 4px; color: var(--ink);
+    word-break: break-all;
+  }
+  .qr-step { color: var(--ink-soft); font-size: 15px; margin: 6px 0 0; }
+  .kicker { text-transform: uppercase; letter-spacing: .32em; font-size: 12px; color: var(--accent); margin-bottom: 8px; }
+  .alt { margin-top: 26px; font-size: 13px; color: var(--ink-soft); }
+  .alt select { font-family: 'Space Mono', monospace; padding: 7px 10px; border-radius: 8px; border: 1.5px solid var(--line); background: #fff; margin-left: 6px; }
+  .err { color: var(--accent); font-family: 'Space Mono', monospace; }
+  .links-row { margin-top: 30px; font-size: 13px; }
+  .links-row a { margin: 0 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="qr-wrap">
+    <div class="kicker">Same WiFi · point your camera</div>
+    <h1 style="font-family:'Fraunces',serif;font-size:clamp(30px,6vw,52px);margin:0 0 20px;">
+      Scan to <em style="font-style:italic;color:var(--accent);">join</em>
+    </h1>
+
+    <div class="qr-card" id="qrCard">
+      <p class="err">Starting up…</p>
+    </div>
+
+    <p class="join-url" id="joinUrl"></p>
+    <p class="qr-step">…or type that address into your phone's browser. Make sure you're on the same WiFi.</p>
+
+    <div class="alt" id="altWrap" style="display:none;">
+      Seeing connection trouble? Your computer has more than one network address — try another:
+      <select id="ipPick"></select>
+    </div>
+
+    <div class="links-row">
+      <a href="/gallery.html">→ Open presenter gallery</a>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const card = document.getElementById("qrCard");
+  const joinUrl = document.getElementById("joinUrl");
+  const altWrap = document.getElementById("altWrap");
+  const ipPick = document.getElementById("ipPick");
+
+  function buildUrl(ip, port) { return `http://${ip}:${port}/`; }
+
+  function showQR(url) {
+    joinUrl.textContent = url.replace(/^http:\/\//, "").replace(/\/$/, "");
+    // Server renders the QR as SVG (offline-safe). Cache-bust per url.
+    card.innerHTML = "";
+    const img = document.createElement("img");
+    img.alt = "QR code to join";
+    img.style.width = "min(58vmin, 420px)";
+    img.style.height = "auto";
+    img.style.display = "block";
+    img.onerror = () => { card.innerHTML = '<p class="err">Could not draw the QR. Use the typed link below.</p>'; };
+    img.src = "/qr-svg?url=" + encodeURIComponent(url);
+    card.appendChild(img);
+  }
+
+  fetch("/host-info").then((r) => r.json()).then((info) => {
+    if (!info.ips || !info.ips.length) {
+      card.innerHTML = '<p class="err">No network address found. Are you connected to WiFi?</p>';
+      joinUrl.textContent = "";
+      return;
+    }
+    const port = info.port || 3000;
+    showQR(buildUrl(info.preferred || info.ips[0], port));
+
+    if (info.ips.length > 1) {
+      altWrap.style.display = "block";
+      info.ips.forEach((ip) => {
+        const opt = document.createElement("option");
+        opt.value = ip; opt.textContent = ip;
+        if (ip === info.preferred) opt.selected = true;
+        ipPick.appendChild(opt);
+      });
+      ipPick.onchange = () => showQR(buildUrl(ipPick.value, port));
+    }
+  }).catch(() => {
+    card.innerHTML = '<p class="err">Could not reach the server.</p>';
+  });
+})();
+</script>
+</body>
+</html>

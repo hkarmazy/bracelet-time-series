@@ -1,0 +1,9 @@
+# Render Blueprint — lets Render auto-fill the deploy settings.
+# You can ignore this and set fields by hand; it just saves clicks.
+services:
+  - type: web
+    name: bracelet-time-series
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
